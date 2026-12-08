@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { QRCodeSVG } from 'qrcode.react';
 import { FileUpload } from '@/components/FileUpload';
 import { TextInput } from '@/components/TextInput';
 import { ExpirySelector } from '@/components/ExpirySelector';
@@ -10,7 +11,7 @@ import { UploadProgress } from '@/components/UploadProgress';
 import { usePocketChest } from '@/hooks/usePocketChest';
 import { errorMessage } from '@/lib/error-message';
 import { PocketChestAPI } from '@/lib/api';
-import { isValidRetrievalCode, retrievalCodeHint } from '@/lib/retrieval-code';
+import { isValidRetrievalCode, retrievalCodeHint, retrievalPath } from '@/lib/retrieval-code';
 import { TextItem, ValidityDays } from '@/lib/types';
 
 export default function SharePage() {
@@ -20,7 +21,8 @@ export default function SharePage() {
   const [uploadResult, setUploadResult] = useState<string | null>(null);
   const [customRetrievalCode, setCustomRetrievalCode] = useState('');
   const invalidCustomCode = customRetrievalCode.trim() !== '' && !isValidRetrievalCode(customRetrievalCode);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const [copyError, setCopyError] = useState(false);
   
   // Authentication state
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -167,13 +169,19 @@ export default function SharePage() {
     cancelUpload();
     // Reset local page state
     setUploadResult(null);
-    setCopied(false);
+    setCopied(null);
+    setCopyError(false);
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = async (text: string, kind: 'code' | 'link') => {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+    } catch {
+      setCopied(null);
+      setCopyError(true);
+    }
   };
 
   // Show loading state until config is loaded and authentication is complete
@@ -229,6 +237,7 @@ export default function SharePage() {
   }
 
   if (uploadResult) {
+    const pickupUrl = new URL(retrievalPath(uploadResult), window.location.origin).href;
     return (
       <main className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-2xl mx-auto px-4">
@@ -243,29 +252,40 @@ export default function SharePage() {
             <div className="text-center">
               <div className="text-8xl mb-6">✅</div>
               <h2 className="text-3xl font-bold text-green-700 mb-4">分享成功</h2>
-              <p className="text-gray-600 mb-8 text-lg">文件已上传，将取件码分享给对方即可。</p>
+              <p className="text-gray-600 mb-8 text-lg">分享取件链接或取件码，对方即可打开内容。</p>
               
               <div className="bg-gray-50 rounded-lg p-6 mb-8">
                 <p className="text-sm text-gray-600 mb-3 font-medium">分享此取件码：</p>
                 <div className="flex items-center justify-center gap-3 mb-4">
-                  <code className="text-3xl break-all font-mono font-bold text-blue-600 bg-white px-6 py-3 rounded-lg border-2 border-blue-200">
+                  <code className="min-w-0 text-2xl break-all font-mono font-bold text-blue-600 bg-white px-3 py-3 sm:px-6 rounded-lg border-2 border-blue-200">
                     {uploadResult}
                   </code>
                   <button
-                    onClick={() => copyToClipboard(uploadResult)}
-                    className={`p-3 rounded-lg border-2 transition-colors ${
-                      copied
+                    onClick={() => copyToClipboard(uploadResult, 'code')}
+                    className={`shrink-0 p-3 rounded-lg border-2 transition-colors ${
+                      copied === 'code'
                         ? 'text-green-600 bg-green-50 border-green-200'
                         : 'text-blue-600 hover:bg-blue-50 border-blue-200 hover:border-blue-300'
                     }`}
-                    title="复制取件码"
+                    aria-label="复制取件码"
                   >
-                    {copied ? '✓' : '📋'}
+                    {copied === 'code' ? '✓' : '📋'}
                   </button>
                 </div>
-                <p className="text-xs text-gray-500">
-                  对方可在此地址输入取件码： {window.location.origin}/retrieve
-                </p>
+                <a href={pickupUrl} className="block break-all text-sm text-blue-700 underline underline-offset-2">
+                  {pickupUrl}
+                </a>
+                <button
+                  onClick={() => copyToClipboard(pickupUrl, 'link')}
+                  className="mt-4 rounded-lg bg-blue-500 px-4 py-2 font-semibold text-white hover:bg-blue-600"
+                >
+                  {copied === 'link' ? '已复制链接' : '复制取件链接'}
+                </button>
+                {copyError && <p role="alert" className="mt-2 text-sm text-red-700">无法访问剪贴板，可以手动选择上方的链接或取件码复制。</p>}
+                <figure className="mt-5 flex flex-col items-center gap-2">
+                  <QRCodeSVG value={pickupUrl} size={192} level="M" marginSize={4} role="img" title="取件二维码" className="h-auto max-w-full" />
+                  <figcaption className="text-sm text-gray-600">扫码打开取件页</figcaption>
+                </figure>
               </div>
               
               <div className="space-y-3">

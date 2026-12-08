@@ -1,17 +1,20 @@
 import Link from 'next/link';
+import { HomeQrGenerator } from '@/components/HomeQrGenerator';
 import { HomeSiteInfo } from '@/components/HomeSiteInfo';
 
 export default function Home() {
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50 flex items-center justify-center p-4">
       <div className="max-w-4xl w-full">
-        <div className="text-center mb-12">
-          <div className="text-8xl mb-6">📦</div>
-          <h1 className="text-6xl font-bold text-gray-900 mb-4">PocketChest</h1>
+        <div className="text-center mb-8 sm:mb-12">
+          <div className="text-6xl sm:text-8xl mb-4 sm:mb-6">📦</div>
+          <h1 className="text-4xl sm:text-6xl font-bold text-gray-900 mb-4">PocketChest</h1>
           <p className="text-xl text-gray-600 max-w-2xl mx-auto">
             便捷的临时文件分享。上传文件或文字，生成取件码，随时随地分享。
           </p>
         </div>
+
+        <HomeQrGenerator />
 
         <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
           <Link href="/share" className="group block">
